@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10002b"><title>کنترل‌سنتر لیدر | ARIA QUIZ</title>
+<style>
+:root{--bg:#10002b;--pink:#f72585;--white:#fff;--muted:#d8b4fe}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#30005c 0,#10002b 58%);color:var(--white);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+.wrap{width:min(900px,100%);margin:auto;padding:20px 16px 40px}.brand{text-align:center;font:900 clamp(34px,8vw,58px)/1.2 Arial;color:var(--pink);margin:14px 0 4px}.sub{text-align:center;color:var(--muted);margin:0 0 24px}
+.panel{background:#21003f;border:1px solid #7130a0;border-radius:20px;padding:20px;box-shadow:0 18px 50px #0005;margin:16px 0}h2{margin:0 0 16px;font-size:21px}
+label{display:block;color:var(--muted);margin:14px 0 8px}input{width:100%;padding:15px;border-radius:12px;border:1px solid #75419b;background:#140027;color:white;font:16px Tahoma}
+button{border:0;border-radius:12px;padding:13px 18px;background:var(--pink);color:white;font:bold 15px Tahoma;cursor:pointer}.secondary{background:#4b2670}.wide{width:100%;margin-top:16px}
+.hidden{display:none!important}.note,.error{color:var(--muted);font-size:13px;line-height:1.9}.error{color:#ff8791}.row{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:140px;background:#300052;border:1px solid #7130a0;border-radius:14px;padding:15px}.stat b{display:block;font-size:25px;color:#e5b7ff;margin-top:7px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:12px 8px;border-bottom:1px solid #563074;text-align:center}th{color:#e5b7ff}.small{font-size:12px}
+</style></head><body><main class="wrap">
+<div class="brand">ARIA QUIZ</div><p class="sub">کنترل‌سنتر خصوصی لیدر</p>
+<section id="loginPanel" class="panel">
+<h2>ورود مدیر</h2><p class="note">این صفحه را فقط مدیر سایت استفاده کند. کد خصوصی را با شرکت‌کنندگان به اشتراک نگذار.</p>
+<label for="adminCode">کد خصوصی لیدر</label><input id="adminCode" type="password" autocomplete="off" placeholder="کد مدیر">
+<button id="login" class="wide">ورود به کنترل‌سنتر</button><p id="loginError" class="error"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel"><div class="topline"><h2>کنترل‌سنتر</h2><button id="logout" class="secondary">خروج امن</button></div>
+<div class="row">
+<div class="stat">کل شرکت‌کنندگان<b id="total">۰</b></div>
+<div class="stat">آزمون‌های تمام‌شده<b id="completed">۰</b></div>
+<div class="stat">در حال انجام<b id="progressCount">۰</b></div>
+<div class="stat">میانگین امتیاز<b id="average">۰</b></div>
+</div></div>
+<div class="panel"><div class="topline"><h2>جدول همه شرکت‌کنندگان</h2><button id="refresh" class="secondary">به‌روزرسانی</button></div>
+<p class="note">فقط مدیر می‌تواند این جدول را ببیند. نتایج تمام‌شده بر اساس امتیاز مرتب شده‌اند.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>رتبه</th><th>نام</th><th>کد</th><th>امتیاز</th><th>وضعیت</th></tr></thead><tbody id="leaderRows"></tbody></table></div>
+</div></section>
+<p class="note small" style="text-align:center">ARIA QUIZ · صفحه خصوصی مدیر</p></main>
+<script>
+const $=id=>document.getElementById(id);let adminToken="";
+const accessCode=new URLSearchParams(location.search).get("access");
+if(accessCode){$("adminCode").value=accessCode;history.replaceState({}, "", "/leader.html");}
+const faNum=n=>String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);
+async function api(url,opts={}){const headers={"Content-Type":"application/json",...(opts.headers||{})};if(opts.admin)headers.Authorization="Bearer "+adminToken;const r=await fetch(url,{...opts,headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"خطا در ارتباط با سرور");return d;}
+$("login").onclick=async()=>{$("loginError").textContent="";$("login").disabled=true;try{const r=await api("/api/admin/login",{method:"POST",body:JSON.stringify({code:$("adminCode").value})});adminToken=r.token;$("loginPanel").classList.add("hidden");$("dashboard").classList.remove("hidden");await loadDashboard();}catch(e){$("loginError").textContent=e.message;}finally{$("login").disabled=false;}};
+async function loadDashboard(){try{const d=await api("/api/admin/summary",{admin:true});$("total").textContent=faNum(d.total);$("completed").textContent=faNum(d.completed);$("progressCount").textContent=faNum(d.inProgress);$("average").textContent=faNum(d.average);$("leaderRows").innerHTML="";d.participants.forEach((p,i)=>{const tr=document.createElement("tr");[faNum(i+1),p.name,p.code,p.score===null?"—":faNum(p.score)+" / "+faNum(p.total),p.completed_at?"تمام‌شده":"در حال انجام"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});$("leaderRows").appendChild(tr);});}catch(e){$("loginError").textContent=e.message;}}
+$("refresh").onclick=loadDashboard;
+$("logout").onclick=async()=>{try{await api("/api/admin/logout",{method:"POST",admin:true});}catch{}adminToken="";$("dashboard").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("adminCode").value="";};
+</script></body></html>

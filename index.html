@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10002b">
+<title>ARIA QUIZ</title>
+<style>
+:root{--bg:#10002b;--card:#240046;--purple:#7209b7;--pink:#f72585;--white:#fff;--muted:#d8b4fe;--green:#16c784;--red:#f04455}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#30005c 0,#10002b 58%);color:var(--white);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+.wrap{width:min(760px,100%);margin:auto;padding:20px 16px 40px}.brand{text-align:center;font:900 clamp(34px,8vw,58px)/1.2 Arial;color:var(--pink);letter-spacing:1px;margin:14px 0 4px}
+.sub{text-align:center;color:var(--muted);margin:0 0 24px}.panel{background:#21003f;border:1px solid #7130a0;border-radius:20px;padding:20px;box-shadow:0 18px 50px #0005;margin:16px 0}
+h2{margin:0 0 16px;font-size:21px}label{display:block;color:var(--muted);margin:14px 0 8px}
+input{width:100%;padding:15px;border-radius:12px;border:1px solid #75419b;background:#140027;color:white;font:16px Tahoma;outline:none}
+button{border:0;border-radius:12px;padding:14px 18px;background:var(--pink);color:white;font:bold 16px Tahoma;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}.wide{width:100%;margin-top:16px}.secondary{background:#4b2670}.hidden{display:none!important}
+.note,.error{color:var(--muted);font-size:13px;line-height:1.9}.error{color:#ff8791}.question{font-size:21px;line-height:2;background:#300052;border:1px solid #8139b3;border-radius:14px;padding:18px;margin:15px 0}
+.progress{height:8px;background:#49236c;border-radius:20px;overflow:hidden;margin:12px 0}.bar{height:100%;background:var(--pink);width:0;transition:width .2s}
+.option{display:block;width:100%;text-align:right;background:#3c096c;margin:9px 0;line-height:1.7}.option.chosen{outline:2px solid #d8b4fe}.option.correct{background:#087b50}.option.wrong{background:#9f263b}
+.row{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:125px;background:#300052;border:1px solid #7130a0;border-radius:14px;padding:15px}.stat b{display:block;font-size:25px;color:#e5b7ff;margin-top:7px}
+.code{font:900 26px Arial;letter-spacing:4px;color:#ffe08a;text-align:center;direction:ltr}.muted{color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:12px 8px;border-bottom:1px solid #563074;text-align:center}th{color:#e5b7ff}td:first-child,th:first-child{width:48px}.pill{display:inline-block;border-radius:20px;padding:5px 9px;background:#462064;font-size:12px}.success{color:#6ff0b3}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.small{font-size:12px}
+</style>
+</head>
+<body><main class="wrap">
+<div class="brand" id="brandTap" title="ARIA QUIZ">ARIA QUIZ</div><p class="sub">آزمون آنلاین و رقابت دوستانه</p>
+
+<section id="home" class="panel">
+  <h2>ورود به آزمون</h2>
+  <p class="note">نامت را وارد کن و آزمون را شروع کن. جدول امتیازها فقط در پنل لیدر نمایش داده می‌شود.</p>
+  <label for="name">نام شرکت‌کننده</label><input id="name" maxlength="30" autocomplete="name" placeholder="مثلاً آریا">
+  <button id="start" class="wide">شروع آزمون ←</button>
+  <p id="homeError" class="error"></p>
+</section>
+
+<section id="quiz" class="panel hidden">
+  <div class="topline"><span id="welcome" class="muted"></span><span id="counter" class="pill"></span></div>
+  <div class="progress"><div id="bar" class="bar"></div></div>
+  <div id="qtext" class="question"></div>
+  <div id="options"></div>
+  <p id="answerMessage" class="note"></p>
+  <button id="next" class="wide" disabled>سؤال بعدی ←</button>
+</section>
+
+<section id="finish" class="panel hidden">
+  <h2 class="success">آزمون تمام شد! 🏆</h2>
+  <p id="finalName"></p><div class="stat"><span>امتیاز شما</span><b id="finalScore"></b></div>
+  <p id="finalCode" class="note"></p>
+  <p class="note">نتیجه‌ات ثبت شد. برای دیدن رتبه‌بندی، دسترسی لیدر لازم است.</p>
+  <button class="wide secondary" onclick="location.reload()">بازگشت به صفحه اول</button>
+</section>
+
+<p class="note small" style="text-align:center">ARIA QUIZ · آزمون آنلاین</p>
+</main>
+<script>
+let brandTapCount=0, brandTapTimer=null;
+document.getElementById("brandTap").addEventListener("click",()=>{
+  brandTapCount++;
+  clearTimeout(brandTapTimer);
+  brandTapTimer=setTimeout(()=>{brandTapCount=0;},4500);
+  if(brandTapCount>=10){
+    brandTapCount=0;
+    const secret=prompt("ورود خصوصی لیدر — کد مدیر را وارد کن:");
+    if(secret!==null && secret.trim()){
+      location.href="/leader.html?access="+encodeURIComponent(secret.trim());
+    }
+  }
+});
+const $=id=>document.getElementById(id);
+const sections=["home","quiz","finish"];
+function show(id){sections.forEach(x=>$(x).classList.toggle("hidden",x!==id));}
+let questions=[], answers=[], index=0, participantCode="", participantName="", selected=-1, adminToken="";
+const faNum=n=>String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);
+async function api(url,opts={}) {
+  const headers={"Content-Type":"application/json",...(opts.headers||{})};
+  if(opts.admin) headers.Authorization="Bearer "+adminToken;
+  const r=await fetch(url,{...opts,headers});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||"خطا در ارتباط با سرور");
+  return data;
+}
+$("start").onclick=async()=>{
+  $("homeError").textContent="";
+  participantName=$("name").value.trim();
+  if(participantName.length<2){$("homeError").textContent="لطفاً نامت را با حداقل دو حرف وارد کن.";return;}
+  $("start").disabled=true;
+  try{
+    const started=await api("/api/start",{method:"POST",body:JSON.stringify({name:participantName})});
+    participantCode=started.code;
+    const data=await api("/api/questions");
+    questions=data.questions;answers=Array(questions.length).fill(-1);index=0;show("quiz");renderQuestion();
+  }catch(e){$("homeError").textContent=e.message;}
+  finally{$("start").disabled=false;}
+};
+function renderQuestion(){
+  selected=-1;const q=questions[index];
+  $("welcome").textContent="خوش آمدی "+participantName;
+  $("counter").textContent=`سؤال ${faNum(index+1)} از ${faNum(questions.length)}`;
+  $("bar").style.width=((index+1)/questions.length*100)+"%";
+  $("qtext").textContent=q.question;$("options").innerHTML="";
+  $("answerMessage").textContent="یکی از گزینه‌ها را انتخاب کن.";
+  $("next").disabled=true;$("next").textContent=index===questions.length-1?"ثبت نهایی آزمون":"سؤال بعدی ←";
+  q.options.forEach((opt,i)=>{
+    const b=document.createElement("button");b.className="option";b.textContent=opt;
+    b.onclick=()=>{if(selected!==-1)return;selected=i;answers[index]=i;b.classList.add("chosen");[...$("options").children].forEach(x=>x.disabled=true);$("answerMessage").textContent="پاسخت ثبت شد. برای ادامه روی دکمه پایین بزن.";$("next").disabled=false;};
+    $("options").appendChild(b);
+  });
+}
+$("next").onclick=async()=>{
+  if(selected===-1)return;
+  $("next").disabled=true;
+  if(index<questions.length-1){index++;renderQuestion();return;}
+  try{
+    const result=await api("/api/submit",{method:"POST",body:JSON.stringify({code:participantCode,answers})});
+    show("finish");$("finalName").textContent="شرکت‌کننده: "+participantName;
+    $("finalScore").textContent=faNum(result.score)+" از "+faNum(result.total)+" · "+faNum(result.percent)+"٪";
+    $("finalCode").innerHTML="کد شرکت‌کننده: <span class='code'>"+participantCode+"</span>";
+  }catch(e){$("answerMessage").textContent=e.message;$("next").disabled=false;}
+};
+$("login").onclick=async()=>{
+  $("loginError").textContent="";$("login").disabled=true;
+  try{const r=await api("/api/admin/login",{method:"POST",body:JSON.stringify({code:$("adminCode").value})});adminToken=r.token;$("leaderLogin").classList.add("hidden");$("dashboard").classList.remove("hidden");await loadDashboard();}
+  catch(e){$("loginError").textContent=e.message;}
+  finally{$("login").disabled=false;}
+};
+async function loadDashboard(){
+  try{
+    const d=await api("/api/admin/summary",{admin:true});
+    $("total").textContent=faNum(d.total);$("completed").textContent=faNum(d.completed);$("progressCount").textContent=faNum(d.inProgress);$("average").textContent=faNum(d.average);
+    $("leaderRows").innerHTML="";
+    d.participants.forEach((p,i)=>{
+      const tr=document.createElement("tr");
+      const vals=[faNum(i+1),p.name,p.code,p.score===null?"—":faNum(p.score)+" / "+faNum(p.total),p.completed_at?"تمام‌شده":"در حال انجام"];
+      vals.forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+      $("leaderRows").appendChild(tr);
+    });
+  }catch(e){$("loginError").textContent=e.message;}
+}
+$("refresh").onclick=loadDashboard;
+$("logout").onclick=async()=>{try{await api("/api/admin/logout",{method:"POST",admin:true});}catch{}adminToken="";$("dashboard").classList.add("hidden");$("leaderLogin").classList.remove("hidden");$("adminCode").value="";};
+</script>
+</body></html>
